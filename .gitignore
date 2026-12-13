@@ -66,3 +66,28 @@ vcpkg_installed/
 # test output & cache
 Testing/
 .cache/
+
+# Flutter/Dart workspace state (keep the root pubspec.lock)
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+coverage/
+.widget_preview/
+
+# Local editor and machine configuration
+.idea/
+*.iml
+local.properties
+
+# Android/Gradle local state and signing secrets
+.gradle/
+.kotlin/
+key.properties
+*.jks
+*.keystore
+
+# Optional Python development tooling
+.venv/
+__pycache__/
+.ruff_cache/
