@@ -2,11 +2,11 @@
 
 ## Current work and decisions
 
-- Current phase: Phase 1 — toolchain audit complete; only documentation and the agreed folder skeleton are retained. Application generation and the real-device networking spike remain pending.
+- Current phase: Phase 1 — minimal Dart CLI networking spike implemented and verified on Windows. Android/native-host feasibility remains pending; Phase 1 is not complete.
 - Working architecture: Approach 3A — one Flutter application for Windows and Android, a shared Dart networking core, and focused native platform adapters.
 - Validate Android networking on a physical phone before investing in the full UI. Adjust the platform boundary based on evidence; do not switch to a full C++ core without discussing the trade-off with the user.
 - This project is intended to replace NetScope on the user's resume. Prioritize working networking features, clear design and measured results over technology count.
-- Current task scope: keep the repository minimal. Add source files, package manifests, lint configuration and platform build files only when the next concrete implementation step needs them. Do not regenerate the removed scaffold during cleanup.
+- Current task scope: list local IPv4 interfaces and probe one explicit TCP endpoint using a selected local IPv4 address and a bounded timeout. Add only the core package manifest, CLI, probe implementation and focused feature tests; keep Flutter hosts, a root workspace and native adapters deferred.
 
 ## Product goal and boundaries
 
@@ -45,7 +45,7 @@ Native socket execution may be needed on Android even with a Dart core. Do not f
 
 ## Project folder structure
 
-Paths below are relative to the repository root. This is the current folder skeleton; `.gitkeep` files preserve the agreed directories without adding placeholder code.
+Paths below are relative to the repository root. `.gitkeep` files preserve reserved directories; only `network_core` currently contains implementation.
 
 ```text
 ./
@@ -61,14 +61,18 @@ Paths below are relative to the repository root. This is the current folder skel
       utils/                     # Small helpers reused across client features
   packages/
     network_core/
-      lib/                       # Portable scan logic and models
+      pubspec.yaml               # Dart package; test is a development dependency
+      pubspec.lock               # Resolved package versions for the reproducible spike
+      bin/network_probe.dart     # Interface listing and explicit single-endpoint CLI
+      lib/tcp_probe.dart         # Bounded, source-address-bound TCP connection
+      test/network_probe_test.dart # Focused local-socket and input-validation tests
     network_platform/
       lib/                       # Capability contract and Dart adapter facade
   docs/
     setup.md                     # Toolchain inventory and manual environment setup
 ```
 
-No application source, Pub workspace, package manifests, lint files or Android/Windows hosts are retained at this stage. Add the first manifest and source files for the networking spike when implementation resumes. Introduce a multi-package workspace only when real shared code needs it; generate each platform host when it is needed to build or run the spike.
+The core package now implements the first CLI spike using `dart:io`; it has no runtime package dependencies. The client and platform package remain reserved directories. Introduce a multi-package workspace only when real shared code needs it; generate each platform host when it is needed to build or run the spike. Do not add lint configs, UI, native bindings or placeholder APIs for this step.
 
 Gradle Kotlin scripts and CMake files are source-controlled build configuration when platform hosts exist. Their removal now defers that scaffold; do not broadly ignore them later. Keep only required build configuration, with shared rules centralized where practical. Ignore caches, binaries, editor-local settings and machine-specific paths.
 
@@ -174,16 +178,20 @@ When implementation starts, Flutter/Dart dependencies belong in the relevant `pu
 - Found Java 17.0.12, Git 2.45.2, CMake 3.30.3, Visual Studio C++ tools and Windows SDK 10.0.26100.0. Flutter doctor detects Windows desktop support; no Windows build has run yet.
 - Found the existing Android SDK at `E:\Android\android-sdk` with Platform 31, Build Tools 32.0.0, Command-line Tools 7.0 and Platform Tools 33.0.2. Flutter is configured to use it; SDK upgrades and license acceptance remain pending.
 - Reduced the repository to documentation, root ignore rules and the agreed folder skeleton at the user's request. Removed generated Android/Windows hosts, the placeholder app, IDE scaffold files, Pub workspace/package manifests, package READMEs and lint configuration.
-- No discovery, permission bridge, database or feature tests are implemented. There is currently no application to resolve, analyze or build; add those files for the first concrete spike.
-- Cleanup validation covers file inventory, documentation consistency and whitespace. No feature tests or builds are appropriate for the retained documentation/folder skeleton.
+- The initial folder-only setup was followed by a minimal core CLI spike: enumerate local IPv4 interfaces and attempt one TCP connection from an explicit source IP, with a 1–30000 ms CLI timeout. No sweep, hostname lookup, application payload, permission bridge or database is added.
+- Added five files: core manifest, lockfile, CLI, probe implementation and one focused test file. No runtime package dependencies were introduced; the only direct development dependency is `test` (resolved to 1.32.0 from the existing cache).
+- Validation passed: `dart analyze` reported no issues; all six focused tests passed. Tests cover real local TCP connections/socket closure without application data, CLI output, refusal, invalid addresses, input bounds and malformed CLI arguments.
+- A real interface listing returned Wi-Fi and virtual adapters. A controlled listener bound to this computer's Wi-Fi IPv4 address accepted the CLI probe with that same selected source address. This proves Windows local-IP binding to an owned endpoint, not discovery of another LAN device, offline Wi-Fi routing or Android network selection.
+- Actual dropped-packet timeout behavior, permission denial, network loss and explicit cancellation remain unverified. The probe uses the Dart SDK's connection timeout and closes successful sockets immediately; no sweep or continuous scan exists.
 - `flutter devices` listed Windows and browser targets only; no Android phone was detected during the audit. Real-device offline routing and discovery are unverified.
 - User preference: provide environment-variable instructions for manual setup. Do not edit system/user environment variables automatically. Exact entries and PATH ordering are in `docs/setup.md`.
-- Next setup actions: user adds the documented environment variables. Update Android tools and review licenses before Android builds; connect a physical phone before the networking spike. Add only the source/build files required by that spike, then resolve dependencies and verify it.
+- The terminal still resolves the older standalone Dart and does not expose Flutter/ADB on PATH. Use the installed Flutter-bundled Dart by explicit path for this step; do not change environment variables automatically.
+- Next feasibility actions: update Android tools, review licenses and connect a physical phone, then add the smallest Android harness needed for real-phone Wi-Fi binding/service discovery. Windows ARP/ICMP, subnet/gateway metadata, explicit cancellation and release packaging also remain pending.
 
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | 0 — planning | Complete | `AGENTS.md` and README prepared; proposed structure simplified to `client/` with shared `utils/`; no implementation created. |
-| 1 — feasibility | In progress | Toolchain audit done; folder skeleton retained. Concrete spike implementation, builds and physical-device validation pending. |
+| 1 — feasibility | In progress | Interface/TCP CLI verified on Windows; analysis and six tests pass. Android/native discovery and physical-device validation pending. |
 | 2 — discovery | Not started | Depends on Phase 1 routing and capability findings. |
 | 3 — UI and history | Not started | Depends on stable discovery observations and cancellation. |
 | 4 — enrichment | Not started | Add only after the standalone scanner is usable. |

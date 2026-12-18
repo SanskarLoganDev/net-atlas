@@ -1,0 +1,9 @@
+name: network_core
+description: Portable networking spike for local interface selection and TCP probing.
+publish_to: none
+
+environment:
+  sdk: ^3.14.3
+
+dev_dependencies:
+  test: ^1.26.3

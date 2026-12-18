@@ -1,6 +1,6 @@
 # Development setup
 
-Setup snapshot: December 13, 2026. The repository contains documentation and the agreed folder skeleton. Application source, package manifests and platform build projects are deferred until the first networking spike needs them.
+Setup snapshot: December 13, 2026. The first networking spike is a pure Dart CLI in `packages/network_core`. Flutter UI, platform hosts and native bindings remain deferred.
 
 ## Installed tools
 
@@ -65,9 +65,35 @@ The first Dart result should be under `E:\Software\flutter\bin`, and `flutter --
 
 Follow the official [Android setup guide](https://docs.flutter.dev/platform-integration/android/setup) and [Windows setup guide](https://docs.flutter.dev/platform-integration/windows/setup) when updating tooling.
 
-## When implementation resumes
+## Run and validate the current spike
 
-Add the first package manifest and source files for the concrete networking spike. Introduce shared packages, lint configuration and platform hosts only as the spike uses them. Document dependency, analysis and build commands once those files exist; running them against the current folder skeleton is not supported.
+If PATH is not configured, use the exact executable below. From the repository root:
+
+```powershell
+Set-Location packages/network_core
+& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' pub get
+& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' run bin/network_probe.dart interfaces
+& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' analyze
+& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' test
+```
+
+`pub get --offline` may be used when the test dependency is already cached. Commit the core package's `pubspec.lock` once resolved. No root workspace or Flutter dependency is needed for this step.
+
+The `interfaces` command returns adapter names, indices and IPv4 addresses. It does not yet return subnet, gateway or DNS metadata. Select the intended Wi-Fi/Ethernet address rather than assuming a VPN or virtual adapter is the LAN interface.
+
+The probe command takes a source IPv4, target IPv4, TCP port and optional timeout in milliseconds. Example values below must be replaced with a known endpoint you are authorized to inspect:
+
+```powershell
+& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' run bin/network_probe.dart probe 192.168.1.10 192.168.1.1 80 2000
+```
+
+The probe binds its local IP and immediately closes a successful connection without sending application data. Exit codes are 0 for success/help/interface listing, 1 for a connection not established, 64 for invalid input and 69 for interface-listing failure. Preserve OS error evidence; refusal, timeout and other errors are not equivalent to a device being offline.
+
+Local IP binding in Dart is not proof of Android Wi-Fi network selection. Offline Wi-Fi with cellular enabled, permissions, multicast/service discovery, network changes and cancellation still require a physical-phone spike.
+
+## Next implementation steps
+
+Introduce native adapters and platform hosts only when the next real networking operation needs them. Add a multi-package workspace only when the client starts consuming shared code.
 
 When adding an Android or Windows host, retain its necessary Gradle/CMake build configuration in source control. Ignore build output, caches and local machine settings. Add no demo functionality or extra platform targets.
 
@@ -76,7 +102,10 @@ First-time tool/dependency setup may need downloads; offline operation is a runt
 ## Verification so far
 
 - Flutter SDK initialization and toolchain diagnostics completed; Windows desktop support is detected.
-- The repository was reduced to documentation, ignore rules and reserved directories. Generated platform projects, placeholder code, Pub workspace/package manifests and lint configuration were removed.
+- The core package now contains the current CLI, a TCP probe and a focused test file. Generated platform projects, placeholder UI, root workspace and lint configuration remain absent.
 - Installed SDKs remain available outside the repository. Manual environment-variable instructions remain applicable.
-- Application dependency resolution, static analysis and builds are deferred until actual implementation files are added.
-- No application window or APK was launched, no network scan was run, and no feature tests were added.
+- The core test dependency resolved from the existing local cache with `pub get --offline`; no package download was needed. The lockfile records the resolved versions.
+- `dart analyze` reported no issues and all six focused feature tests passed. The test runner needed access to the normal Dart package cache outside the execution sandbox.
+- Interface listing succeeded on Windows. A temporary listener on this computer's Wi-Fi address accepted the CLI probe and confirmed the selected source IP. No other device was probed in this check.
+- These checks do not establish actual dropped-packet timeout behavior, Android Wi-Fi binding, offline Wi-Fi with cellular enabled, service discovery or cancellation. Those remain Phase 1 follow-up work.
+- No application window or APK has been launched. Android discovery/routing and full-LAN discovery remain unverified.

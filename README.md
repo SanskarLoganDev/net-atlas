@@ -4,7 +4,7 @@ Net Atlas is a planned offline-first network discovery and diagnostic applicatio
 
 Each installation will work independently, including when the network has no internet connection. No cloud backend, external scanner or rooted Android device is planned.
 
-**Status:** Phase 1 setup is in progress. The toolchain has been audited; the repository currently contains documentation and a folder skeleton. Application source and build configuration will be added for the first networking spike. The planned architecture is Approach 3A: Flutter with a shared Dart core and native Windows/Android adapters.
+**Status:** Phase 1 is in progress. A small Dart CLI can list local IPv4 interfaces and attempt one TCP connection from a selected local address. The Flutter UI and native Android/Windows adapters are not implemented. The planned architecture remains Approach 3A: Flutter with a shared Dart core and native platform adapters.
 
 ## Planned capabilities
 
@@ -57,11 +57,34 @@ client/                    Reserved for the Flutter client
     data/                  Persistence and repositories
     utils/                 Shared helpers
 packages/
-  network_core/lib/        Reserved for portable networking code
+  network_core/           Minimal Dart interface/TCP networking spike
+    bin/                  Command-line entry point
+    lib/                  TCP probe implementation
+    test/                 Focused feature tests
   network_platform/lib/    Reserved for platform integration
 docs/                      Toolchain inventory and setup instructions
 ```
 
-See [development setup](docs/setup.md) for installed tools and environment variables to add manually. The Android SDK needs updating. Build files, dependencies, tests and Python tooling will be added only as the implementation needs them; there is no runnable application yet.
+## Run the networking spike
+
+Use Dart 3.14.3 bundled with the installed Flutter SDK. From the repository root:
+
+```powershell
+Set-Location packages/network_core
+dart pub get
+dart run bin/network_probe.dart interfaces
+```
+
+Probe one known endpoint on a network you own or are authorized to inspect:
+
+```powershell
+dart run bin/network_probe.dart probe 192.168.1.10 192.168.1.1 80 2000
+```
+
+Replace the example source IP, target IP and port with your actual values. The last argument is the timeout in milliseconds; it defaults to 2000 and is capped at 30000. The tool outputs JSON evidence and sends no application payload. A failed connection does not prove a device is offline.
+
+From the same package directory, run `dart analyze` and `dart test` for the focused checks. There are no runtime package dependencies; the only direct development dependency is the Dart test runner.
+
+See [development setup](docs/setup.md) for the exact Dart executable path if PATH is not configured. The Android SDK still needs updating; this desktop CLI does not establish Android offline Wi-Fi routing or complete Phase 1.
 
 See [AGENTS.md](AGENTS.md) for phase acceptance checks, the focused testing policy and current work.
