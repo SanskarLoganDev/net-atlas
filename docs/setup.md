@@ -7,8 +7,8 @@ Setup snapshot: December 13, 2026. The first networking spike is a pure Dart CLI
 | Tool | Location / version | Status |
 |---|---|---|
 | Flutter | `E:\Software\flutter`, stable 3.50.3 | Installed during setup |
-| Flutter's Dart | `E:\Software\flutter\bin\cache\dart-sdk`, 3.14.3 | Use for this workspace |
-| Standalone Dart | `C:\tools\dart-sdk`, 3.9.3 | Existing installation; currently on user PATH |
+| Flutter's Dart | `E:\Software\flutter\bin\cache\dart-sdk`, 3.14.3 | Bundled with Flutter |
+| Standalone Dart | `C:\tools\dart-sdk`, 3.14.4 | Resolves via `dart` on PATH and supports the CLI spike |
 | Git | 2.45.2.windows.1 | Available |
 | CMake | 3.30.3 | Available |
 | Visual Studio | Community 2022 17.3.4 and Build Tools 2022 17.14.20 | C++ tools installed; Flutter doctor detects Windows support |
@@ -38,22 +38,23 @@ E:\Software\flutter\bin
 E:\Android\android-sdk\platform-tools
 ```
 
-Move `E:\Software\flutter\bin` above the existing `C:\tools\dart-sdk\bin` entry in **user Path**. This selects Flutter's bundled Dart for the project while retaining the standalone installation. Java's `bin` is already on system PATH, so another Java PATH entry is unnecessary.
+Keep `C:\tools\dart-sdk\bin` on your user **Path** to use standalone Dart for the CLI. Java's `bin` is already on the system PATH.
 
 Do not add `FLUTTER_ROOT` or `ANDROID_SDK_ROOT`; they are not needed for this setup. If you later want `sdkmanager` on PATH, add the actual `cmdline-tools\latest\bin` directory after updating the command-line tools. Do not add a directory that has not been installed.
 
 Close and reopen terminals/editors, then verify:
 
-```powershell
+```cmd
 where.exe flutter
 where.exe dart
+dart --version
 flutter --version
 java -version
 adb version
 flutter doctor -v
 ```
 
-The first Dart result should be under `E:\Software\flutter\bin`, and `flutter --version` should report Dart 3.14.3.
+`where.exe dart` shows which executable Command Prompt finds first. `dart --version` currently reports standalone Dart 3.14.4. `flutter --version` reports Flutter's bundled Dart separately.
 
 ## Android prerequisites still pending
 
@@ -67,14 +68,14 @@ Follow the official [Android setup guide](https://docs.flutter.dev/platform-inte
 
 ## Run and validate the current spike
 
-If PATH is not configured, use the exact executable below. From the repository root:
+Run these commands in Command Prompt with Dart 3.14.3 or newer within the 3.x series on PATH.
 
-```powershell
-Set-Location packages/network_core
-& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' pub get
-& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' run bin/network_probe.dart interfaces
-& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' analyze
-& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' test
+```cmd
+cd /d "E:\Coding-practice\Projects\net-atlas\packages\network_core"
+dart pub get
+dart run bin/network_probe.dart interfaces
+dart analyze
+dart test
 ```
 
 `pub get --offline` may be used when the test dependency is already cached. Commit the core package's `pubspec.lock` once resolved. No root workspace or Flutter dependency is needed for this step.
@@ -83,8 +84,8 @@ The `interfaces` command returns adapter names, indices and IPv4 addresses. It d
 
 The probe command takes a source IPv4, target IPv4, TCP port and optional timeout in milliseconds. Example values below must be replaced with a known endpoint you are authorized to inspect:
 
-```powershell
-& 'E:\Software\flutter\bin\cache\dart-sdk\bin\dart.exe' run bin/network_probe.dart probe 192.168.1.10 192.168.1.1 80 2000
+```cmd
+dart run bin/network_probe.dart probe 192.168.1.10 192.168.1.20 37123 2000
 ```
 
 The probe binds its local IP and immediately closes a successful connection without sending application data. Exit codes are 0 for success/help/interface listing, 1 for a connection not established, 64 for invalid input and 69 for interface-listing failure. Preserve OS error evidence; refusal, timeout and other errors are not equivalent to a device being offline.

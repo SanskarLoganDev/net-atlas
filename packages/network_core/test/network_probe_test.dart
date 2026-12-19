@@ -5,6 +5,7 @@ import 'package:network_core/tcp_probe.dart';
 import 'package:test/test.dart';
 
 const _loopback = '127.0.0.1';
+const _probeSource = '127.0.0.2';
 
 void main() {
   test(
@@ -35,31 +36,36 @@ void main() {
     },
   );
 
-  test(
-    'CLI probes a real local listener and returns connection evidence',
-    () async {
-      final server = await ServerSocket.bind(_loopback, 0);
-      addTearDown(server.close);
-      server.listen((socket) => socket.destroy());
+  test('CLI reports the source address seen by the receiving socket', () async {
+    final server = await ServerSocket.bind(_loopback, 0);
+    addTearDown(server.close);
+    // The receiver can see the source IP independently of the CLI output.
+    final observedSource = server.first.then((socket) {
+      final address = socket.remoteAddress.address;
+      socket.destroy();
+      return address;
+    });
 
-      final process = await Process.run(Platform.resolvedExecutable, [
-        'run',
-        'bin/network_probe.dart',
-        'probe',
-        _loopback,
-        _loopback,
-        '${server.port}',
-        '1000',
-      ]);
+    final process = await Process.run(Platform.resolvedExecutable, [
+      'run',
+      'bin/network_probe.dart',
+      'probe',
+      _probeSource,
+      _loopback,
+      '${server.port}',
+      '1000',
+    ]);
 
-      expect(process.exitCode, 0, reason: '${process.stderr}');
-      final output =
-          jsonDecode(process.stdout as String) as Map<String, dynamic>;
-      expect(output['outcome'], 'tcp_connected');
-      expect(output['bound_ipv4'], _loopback);
-      expect(output['port'], server.port);
-    },
-  );
+    expect(process.exitCode, 0, reason: '${process.stderr}');
+    final output = jsonDecode(process.stdout as String) as Map<String, dynamic>;
+    expect(output['outcome'], 'tcp_connected');
+    final peerAddress = await observedSource.timeout(
+      const Duration(seconds: 3),
+    );
+    expect(peerAddress, _probeSource);
+    expect(output['bound_ipv4'], peerAddress);
+    expect(output['port'], server.port);
+  });
 
   test(
     'refused connection returns an error without claiming a device is offline',

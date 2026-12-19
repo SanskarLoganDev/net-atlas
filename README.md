@@ -67,24 +67,24 @@ docs/                      Toolchain inventory and setup instructions
 
 ## Run the networking spike
 
-Use Dart 3.14.3 bundled with the installed Flutter SDK. From the repository root:
+Use Command Prompt (`cmd.exe`). Check that `dart --version` reports Dart 3.14.3 or newer within the 3.x series. The standalone Dart 3.14.4 installation meets this requirement.
 
-```powershell
-Set-Location packages/network_core
+```cmd
+cd /d "E:\Coding-practice\Projects\net-atlas\packages\network_core"
 dart pub get
 dart run bin/network_probe.dart interfaces
 ```
 
 Probe one known endpoint on a network you own or are authorized to inspect:
 
-```powershell
-dart run bin/network_probe.dart probe 192.168.1.10 192.168.1.1 80 2000
+```cmd
+dart run bin/network_probe.dart probe 192.168.1.10 192.168.1.20 37123 2000
 ```
 
 Replace the example source IP, target IP and port with your actual values. The last argument is the timeout in milliseconds; it defaults to 2000 and is capped at 30000. The tool outputs JSON evidence and sends no application payload. A failed connection does not prove a device is offline.
 
-From the same package directory, run `dart analyze` and `dart test` for the focused checks. There are no runtime package dependencies; the only direct development dependency is the Dart test runner.
+The [development setup](docs/setup.md) lists the analysis and test commands. The Dart test runner is the only direct development dependency. The probe uses the Dart SDK for networking.
 
-See [development setup](docs/setup.md) for the exact Dart executable path if PATH is not configured. The Android SDK still needs updating; this desktop CLI does not establish Android offline Wi-Fi routing or complete Phase 1.
+The Android SDK still needs updating before testing offline Wi-Fi routing from an Android build.
 
 See [AGENTS.md](AGENTS.md) for phase acceptance checks, the focused testing policy and current work.

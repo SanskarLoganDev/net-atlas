@@ -2,11 +2,11 @@
 
 ## Current work and decisions
 
-- Current phase: Phase 1 — minimal Dart CLI networking spike implemented and verified on Windows. Android/native-host feasibility remains pending; Phase 1 is not complete.
+- Current phase: Phase 1. Windows CLI verified, and the Android Wi-Fi test APK is built and signed. Running the Android app on the OPPO remains pending.
 - Working architecture: Approach 3A — one Flutter application for Windows and Android, a shared Dart networking core, and focused native platform adapters.
 - Validate Android networking on a physical phone before investing in the full UI. Adjust the platform boundary based on evidence; do not switch to a full C++ core without discussing the trade-off with the user.
 - This project is intended to replace NetScope on the user's resume. Prioritize working networking features, clear design and measured results over technology count.
-- Current task scope: list local IPv4 interfaces and probe one explicit TCP endpoint using a selected local IPv4 address and a bounded timeout. Add only the core package manifest, CLI, probe implementation and focused feature tests; keep Flutter hosts, a root workspace and native adapters deferred.
+- Current task scope: verify one outbound TCP connection from the OPPO over offline Wi-Fi while cellular data is enabled. Use the isolated Android spike and the laptop listener. Keep Flutter hosts and the full app deferred. Let the user enter real private addresses on their devices.
 
 ## Product goal and boundaries
 
@@ -45,7 +45,7 @@ Native socket execution may be needed on Android even with a Dart core. Do not f
 
 ## Project folder structure
 
-Paths below are relative to the repository root. `.gitkeep` files preserve reserved directories; only `network_core` currently contains implementation.
+Paths below are relative to the repository root. `.gitkeep` files preserve reserved directories.
 
 ```text
 ./
@@ -70,9 +70,11 @@ Paths below are relative to the repository root. `.gitkeep` files preserve reser
       lib/                       # Capability contract and Dart adapter facade
   docs/
     setup.md                     # Toolchain inventory and manual environment setup
+  spikes/
+    android_wifi/                # Standalone Android Wi-Fi feasibility test and laptop listener
 ```
 
-The core package now implements the first CLI spike using `dart:io`; it has no runtime package dependencies. The client and platform package remain reserved directories. Introduce a multi-package workspace only when real shared code needs it; generate each platform host when it is needed to build or run the spike. Do not add lint configs, UI, native bindings or placeholder APIs for this step.
+The core package implements the CLI spike using `dart:io` and has no runtime package dependencies. The client and platform package remain reserved directories. The Android test uses a single native Java activity and the installed SDK tools. It lives outside the future Flutter app so this test can run before setting up the Flutter Android build.
 
 Gradle Kotlin scripts and CMake files are source-controlled build configuration when platform hosts exist. Their removal now defers that scaffold; do not broadly ignore them later. Keep only required build configuration, with shared rules centralized where practical. Ignore caches, binaries, editor-local settings and machine-specific paths.
 
@@ -169,12 +171,13 @@ When implementation starts, Flutter/Dart dependencies belong in the relevant `pu
 - Keep the README aligned with implemented behavior. Clearly distinguish planned features from available features.
 - After meaningful work, update the current phase, completed items, validation results, blockers and next action here. Do not mark a feature complete based only on compilation or mocked tests when its acceptance requires a real device.
 - Report what changed, why, what was verified and any material limitation. Explain unfamiliar Dart/native concepts when relevant.
+- Use Command Prompt (`cmd.exe`) for user-facing commands unless PowerShell is required. Explain what each command does and use example addresses in shared instructions.
 
 ## Work log
 
 ### Phase 1 setup snapshot — December 13, 2026
 
-- Audited installed tools and installed Flutter stable 3.50.3 in `E:\Software\flutter`; its bundled Dart is 3.14.3. The existing standalone Dart 3.9.3 remains installed.
+- Audited installed tools and installed Flutter stable 3.50.3 in `E:\Software\flutter`. Its bundled Dart is 3.14.3.
 - Found Java 17.0.12, Git 2.45.2, CMake 3.30.3, Visual Studio C++ tools and Windows SDK 10.0.26100.0. Flutter doctor detects Windows desktop support; no Windows build has run yet.
 - Found the existing Android SDK at `E:\Android\android-sdk` with Platform 31, Build Tools 32.0.0, Command-line Tools 7.0 and Platform Tools 33.0.2. Flutter is configured to use it; SDK upgrades and license acceptance remain pending.
 - Reduced the repository to documentation, root ignore rules and the agreed folder skeleton at the user's request. Removed generated Android/Windows hosts, the placeholder app, IDE scaffold files, Pub workspace/package manifests, package READMEs and lint configuration.
@@ -185,13 +188,19 @@ When implementation starts, Flutter/Dart dependencies belong in the relevant `pu
 - Actual dropped-packet timeout behavior, permission denial, network loss and explicit cancellation remain unverified. The probe uses the Dart SDK's connection timeout and closes successful sockets immediately; no sweep or continuous scan exists.
 - `flutter devices` listed Windows and browser targets only; no Android phone was detected during the audit. Real-device offline routing and discovery are unverified.
 - User preference: provide environment-variable instructions for manual setup. Do not edit system/user environment variables automatically. Exact entries and PATH ordering are in `docs/setup.md`.
-- The terminal still resolves the older standalone Dart and does not expose Flutter/ADB on PATH. Use the installed Flutter-bundled Dart by explicit path for this step; do not change environment variables automatically.
-- Next feasibility actions: update Android tools, review licenses and connect a physical phone, then add the smallest Android harness needed for real-phone Wi-Fi binding/service discovery. Windows ARP/ICMP, subnet/gateway metadata, explicit cancellation and release packaging also remain pending.
+- The standalone Dart upgrade from 3.9.3 to 3.14.4 resolved the CLI SDK mismatch. Verified that plain `dart` resolves to 3.14.4 on PATH. The README and setup guide use plain `dart` commands in Command Prompt.
+- The user confirmed that the Windows CLI connected to the OPPO's Wireless debugging port over Wi-Fi and reported a failed connection after the service was turned off.
+- User-reported offline hotspot check: with mobile data off on the Galaxy S24 hotspot, the Windows CLI connected to the OPPO's Wireless debugging listener in 55 ms. The public hostname lookup failed (`curl` exit 6). The user supplied placeholder addresses, so the displayed addresses in that report cannot verify the source address. Android outbound routing remains untested.
+- Reproduced the address reporting issue using two addresses that stay on the laptop. With source `127.0.0.2` and destination `127.0.0.1`, the listener saw `127.0.0.2`, but the CLI originally printed `127.0.0.1` in `bound_ipv4`. The connection had already used the correct source. The CLI now reports the requested address after a successful source-bound connection. The updated regression test compares that field with the address seen by the receiver.
+- Dart analysis and all six tests passed. Built `packages/network_core/build/network_probe.exe` and repeated the two-address check with the executable. Both the listener and the CLI reported `127.0.0.2`. The compile command emitted a sandbox telemetry-write error after generating the executable, which ran successfully.
+- Next, update Android tools, review licenses and add a minimal physical-phone harness. Test an outbound connection from the OPPO to a known listener over the S24 hotspot with the hotspot's mobile data off and the OPPO's cellular data on. Then test service discovery and behavior when the selected Wi-Fi disconnects. Windows ARP/ICMP, subnet/gateway metadata, explicit cancellation and full app packaging also remain pending.
+- Built and verified the signature of `spikes/android_wifi/build/net-atlas-wifi-test.apk` with the existing Android SDK and Java 17. The test app opens one socket on Android's Wi-Fi network and checks for a one-byte laptop reply. The Python listener uses the standard library and accepts one connection before stopping. The installed SDK was sufficient for this standalone spike. The Flutter Android toolchain still needs separate setup.
+- Physical check pending. Follow `spikes/android_wifi/README.md` to install the APK by USB before switching networks. Check that the OPPO receives the laptop reply while mobile data is enabled on the OPPO and disabled on the hotspot host. Record the outcome without private addresses. Then stop the listener and confirm the app reports a failure.
 
 | Phase | Status | Evidence / next action |
 |---|---|---|
 | 0 — planning | Complete | `AGENTS.md` and README prepared; proposed structure simplified to `client/` with shared `utils/`; no implementation created. |
-| 1 — feasibility | In progress | Interface/TCP CLI verified on Windows; analysis and six tests pass. Android/native discovery and physical-device validation pending. |
+| 1 — feasibility | In progress | Windows-to-OPPO TCP passed on the offline hotspot. Android test APK built and signature verified. OPPO-to-laptop routing test pending. |
 | 2 — discovery | Not started | Depends on Phase 1 routing and capability findings. |
 | 3 — UI and history | Not started | Depends on stable discovery observations and cancellation. |
 | 4 — enrichment | Not started | Add only after the standalone scanner is usable. |

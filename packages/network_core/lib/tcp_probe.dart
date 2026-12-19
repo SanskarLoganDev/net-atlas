@@ -54,7 +54,8 @@ Future<TcpProbeResult> probeTcp({
     return TcpProbeResult(
       connected: true,
       elapsed: stopwatch.elapsed,
-      localAddress: socket.address.address,
+      // This connection succeeded after binding the requested local IP.
+      localAddress: source.address,
     );
   } on SocketException catch (error) {
     return TcpProbeResult(
